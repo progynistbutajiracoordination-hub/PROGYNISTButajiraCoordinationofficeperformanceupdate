@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=2" />
+  <meta name="theme-color" content="#3498db" />
+  <title>PROGYNIST Butajira - Performance Dashboard (with Charts)</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root{
+      --primary-color:#3498db;
+      --secondary-color:#2c3e50;
+      --success-color:#27ae60;
+      --warning-color:#f39c12;
+      --danger-color:#e74c3c;
+      --light-color:#ecf0f1;
+    }
+    html,body{height:100%;}
+    body{font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background:#f8f9fa; color:#333; padding-top:20px; -webkit-font-smoothing:antialiased;}
+    .header{ background: linear-gradient(135deg,var(--secondary-color),var(--primary-color)); color:#fff; padding:20px; border-radius:10px; margin-bottom:18px; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+    .logo-container{ display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:8px; }
+    .logo{ width:80px; height:80px; background:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.12); }
+    .program-card{ background:#fff; border-radius:10px; padding:18px; margin-bottom:18px; box-shadow:0 4px 8px rgba(0,0,0,.04); transition:transform .18s; }
+    .program-card:hover{ transform:translateY(-3px); }
+    .program-title{ color:var(--secondary-color); border-bottom:2px solid var(--primary-color); padding-bottom:10px; margin-bottom:14px; font-weight:600; }
+    .achievement-badge{ font-weight:600; padding:6px 10px; border-radius:18px; font-size:.85rem; display:inline-block; min-width:60px; text-align:center; color:#fff; }
+    .ach-green{ background:var(--success-color); }
+    .ach-yellow{ background:var(--warning-color); }
+    .ach-red{ background:var(--danger-color); }
+    .progress{ height:10px; margin-top:8px; }
+    .legend-card{ background:#fff; padding:12px; border-radius:8px; box-shadow:0 3px 6px rgba(0,0,0,.04); margin-bottom:12px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .legend-swatch{ width:20px; height:14px; border-radius:4px; display:inline-block; margin-right:8px; }
+    .indicator-row:hover{ background:#fbfcfd; cursor:pointer; }
+    .table-active{ background:#eef9ff !important; }
+    .small-muted{ color:#6c757d; font-size:.85rem; }
+    .search-box{ min-width:260px; }
+    .charts-card .card-title{ font-size:1rem; margin-bottom:8px }
+    .slicer-row .form-select, .slicer-row .btn{ min-height:38px }
+    .chart-canvas{ width:100% !important; height:300px !important }
+    .pie-canvas{ height:180px !important }
+    .tab{ cursor:pointer }
+    @media (max-width: 992px){ .charts-col{ order:2 } .cards-col{ order:1 } }
+    @media (max-width: 768px){
+      .program-title{ font-size:1.05rem }
+      .logo{ width:64px; height:64px }
+      .chart-canvas{ height:260px !important }
+      .pie-canvas{ height:160px !important }
+    }
+    @media (max-width: 480px){
+      body{ padding-top:12px; padding-left:10px; padding-right:10px }
+      .header{ padding:12px; border-radius:8px; }
+      .logo{ width:56px; height:56px }
+      .program-card{ padding:12px; }
+      .achievement-badge{ font-size:.8rem; padding:6px 8px; min-width:48px }
+      .search-box{ min-width:auto; width:100%; }
+      .d-flex.align-items-center.justify-content-between.mb-3{ flex-direction:column; gap:8px; align-items:stretch }
+      .d-flex.align-items-center.gap-2{ flex-wrap:wrap }
+      .btn-group{ width:100%; display:flex; }
+      .btn-group .btn{ flex:1 1 auto; }
+      .tabs{ display:flex; gap:6px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+      .tabs .tab{ white-space:nowrap; font-size:.84rem; padding:6px 10px }
+      .slicer-row .form-select, .slicer-row .btn{ min-height:44px; font-size:.95rem }
+      .table-responsive{ overflow-x:auto; -webkit-overflow-scrolling:touch }
+      .legend-card{ flex-direction:column; align-items:flex-start }
+      .last-updated{ font-size:.78rem }
+      .floating-actions{ display:flex; gap:10px; position:fixed; bottom:14px; right:12px; z-index:9999 }
+      .fab{ width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(0,0,0,0.18); background:var(--primary-color); color:#fff; border:none }
+    }
+    @media (pointer:coarse){
+      .btn, .form-select, input[type="text"], .tab{ min-height:44px }
+    }
+    #loginOverlay{ position:fixed; inset:0; background:linear-gradient(rgba(5,10,20,0.7), rgba(5,10,20,0.7)); display:flex; align-items:center; justify-content:center; z-index:99999; }
+    #loginBox{ width:360px; max-width:92%; background:#fff; border-radius:10px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,.3); }
+    @media (max-width:480px){ #loginBox{ padding:14px; } }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN OVERLAY (first screen) -->
+  <div id="loginOverlay" aria-hidden="false" style="display:none">
+    <div id="loginBox" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+        <div class="logo" style="width:56px;height:56px"><img alt="PROGYNIST" src="https://progynistethiopia.org/wp-content/uploads/2021/02/PRGNST_Transparent_SEP2021.png" style="max-width:100%;height:auto"></div>
+        <div>
+          <h4 id="loginTitle" style="margin:0">Sign in to PROGYNIST Butajira Coordination Office Performance Dashboard</h4>
+          <div class="small-muted">Enter your account credentials to continue</div>
+        </div>
+      </div>
+
+      <form id="loginForm">
+        <div class="mb-2">
+          <label class="form-label small-muted">Account</label>
+          <input id="loginAccount" class="form-control form-control-sm" autocomplete="username" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small-muted">Password</label>
+          <div class="input-group input-group-sm">
+            <input id="loginPassword" type="password" class="form-control" autocomplete="current-password" required>
+            <button id="togglePass" class="btn btn-outline-secondary" type="button" title="Show/Hide"><i class="fas fa-eye"></i></button>
+          </div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <div class="small-muted">Demo credentials provided</div>
+          <div>
+            <button type="submit" class="btn btn-primary btn-sm">Sign in</button>
+          </div>
+        </div>
+      </form>
+
+
+    </div>
+  </div>
+
+  <div class="container" id="appContainer" style="visibility:hidden">
+    <div class="header text-center">
+      <div class="logo-container">
+        <div class="logo"><img alt="PROGYNIST" src="https://progynistethiopia.org/wp-content/uploads/2021/02/PRGNST_Transparent_SEP2021.png" style="max-width:100%;height:auto;"></div>
+        <div>
+          <h2 style="margin:0;font-size:1.1rem">PROGYNIST Butajira Coordination Office</h2>
+          <div style="font-size:.92rem">USAID Family Focused HIV Prevention, Care and Treatment Activity</div>
+        </div>
+        <div style="position:absolute;right:18px;top:20px;display:flex;gap:8px;align-items:center">
+          <button id="signoutBtn" class="btn btn-sm btn-outline-light" style="background:rgba(255,255,255,0.06);color:#fff;border:1px solid rgba(255,255,255,0.08);">Sign out my account</button>
+        </div>
+      </div>
+      <h3 style="margin-top:6px;margin-bottom:4px; font-size:1.05rem">Performance Dashboard</h3>
+      <div style="font-size:.92rem">CHCT &amp; OVC Mitigation Areas - MER &amp; Custom Indicators</div>
+    </div>
+
+    <!-- legend -->
+    <div class="legend-card">
+      <strong>Achievement Coloring:</strong>
+      <div style="display:inline-flex;align-items:center;">
+        <span class="legend-swatch" style="background:var(--success-color)"></span> ≥ 90% — <strong>&nbsp;Green</strong>
+      </div>
+      <div style="display:inline-flex;align-items:center;">
+        <span class="legend-swatch" style="background:var(--warning-color);"></span> 70%–89% — <strong>&nbsp;Yellow</strong>
+      </div>
+      <div style="display:inline-flex;align-items:center;">
+        <span class="legend-swatch" style="background:var(--danger-color);"></span> &lt; 70% — <strong>&nbsp;Red</strong>
+      </div>
+      <div class="ms-auto small-muted">Badges show percent; progress bar is capped visually at 100% but numeric percent is shown.</div>
+    </div>
+
+    <div class="row">
+      <div class="col-12 cards-col">
+
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <div class="d-flex align-items-center gap-2">
+            <div class="btn-group" role="group" aria-label="Program filter">
+              <button class="btn btn-sm btn-outline-primary active" data-filter="all">All</button>
+              <button class="btn btn-sm btn-outline-primary" data-filter="chct">CHCT</button>
+              <button class="btn btn-sm btn-outline-primary" data-filter="ovc">OVC</button>
+            </div>
+            <div class="btn-group ms-2" role="group" aria-label="SNU filter">
+              <button class="btn btn-sm btn-outline-secondary active" data-snu="all">All SNUs</button>
+              <button class="btn btn-sm btn-outline-secondary" data-snu="Butajira">Butajira</button>
+              <button class="btn btn-sm btn-outline-secondary" data-snu="Hosaena">Hosaena</button>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-2">
+            <div class="search-box" style="width:280px;">
+              <div class="input-group input-group-sm">
+                <input id="searchInput" class="form-control" placeholder="Search indicators..." aria-label="Search indicators" />
+                <button class="btn btn-outline-secondary" aria-label="search"><i class="fas fa-search"></i></button>
+              </div>
+            </div>
+            <button id="exportBtn" class="btn btn-sm" style="background:var(--primary-color);color:#fff;min-width:110px;"><i class="fas fa-download me-1"></i> Export</button>
+          </div>
+        </div>
+
+        <div class="tabs mb-3" style="display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;">
+          <div class="tab active btn btn-sm btn-light" data-tab="all">All Indicators</div>
+          <div class="tab btn btn-sm btn-light" data-tab="chct">CHCT Indicators</div>
+          <div class="tab btn btn-sm btn-light" data-tab="ovc">OVC Indicators</div>
+          <div class="tab btn btn-sm btn-light" data-tab="ovc-prevention">OVC Prevention</div>
+          <div class="tab btn btn-sm btn-light" data-tab="ovc-graduation">OVC Graduation</div>
+          <div class="tab btn btn-sm btn-light" data-tab="summary">Summary</div>
+        </div>
+
+        <div id="cards-container">
+          <div class="program-card chct-program" data-card-type="chct">
+            <h4 class="program-title"><i class="fas fa-plus-circle me-2"></i>CHCT Mitigation Area - MER &amp; Custom Indicators</h4>
+            <div class="table-responsive">
+              <table class="table table-hover table-sm">
+                <thead class="table-light"><tr><th>#</th><th>Indicator</th><th>SNU</th><th>FY25 Target</th><th>Performance</th><th>Achievement</th><th>Remaining</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="program-card ovc-program" data-card-type="ovc">
+            <h4 class="program-title"><i class="fas fa-child me-2"></i>OVC Mitigation Area - MER &amp; Custom Indicators</h4>
+            <div class="table-responsive">
+              <table class="table table-hover table-sm">
+                <thead class="table-light"><tr><th>#</th><th>Indicator</th><th>SNU</th><th>FY25 Target</th><th>Performance</th><th>Achievement</th><th>Remaining</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="program-card ovc-prevention-program" data-card-type="ovc-prevention">
+            <h4 class="program-title"><i class="fas fa-shield-alt me-2"></i>OVC Primary Prevention</h4>
+            <div class="table-responsive">
+              <table class="table table-hover table-sm">
+                <thead class="table-light"><tr><th>#</th><th>Indicator</th><th>SNU</th><th>FY25 Target</th><th>Performance</th><th>Achievement</th><th>Remaining</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="program-card ovc-graduation-program" data-card-type="ovc-graduation">
+            <h4 class="program-title"><i class="fas fa-graduation-cap me-2"></i>OVC Graduation</h4>
+            <div class="table-responsive">
+              <table class="table table-hover table-sm">
+                <thead class="table-light"><tr><th>#</th><th>Indicator</th><th>SNU</th><th>FY25 Target</th><th>Performance</th><th>Achievement</th><th>Remaining</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="summary-panel" class="program-card d-none">
+          <h4 class="program-title"><i class="fas fa-chart-pie me-2"></i>Summary</h4>
+          <p class="small-muted">Summary content...</p>
+        </div>
+
+        <div id="lastUpdated" class="last-updated text-center small-muted mt-3 mb-4"><i class="fas fa-sync-alt me-2"></i>Last updated: —</div>
+      </div>
+    </div>
+
+    <div class="row mt-3">
+      <div class="col-12">
+        <div class="program-card charts-card">
+          <div class="d-flex align-items-center justify-content-between">
+            <h5 class="card-title"><i class="fas fa-chart-simple me-2"></i>Visualize Performance</h5>
+            <div class="small-muted">FY25 Target · Performance · Achievement (%)</div>
+          </div>
+
+          <!-- slicers -->
+          <div class="row slicer-row g-2 mt-2 mb-3">
+            <div class="col-12">
+              <label class="small-muted">Program</label>
+              <select id="programTypeSelect" class="form-select form-select-sm">
+                <option value="chct" selected>CHCT</option>
+                <option value="ovc">OVC</option>
+                <option value="ovc-prevention">OVC Prevention</option>
+                <option value="ovc-graduation">OVC Graduation</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="small-muted">Indicator</label>
+              <select id="indicatorSelect" class="form-select form-select-sm">
+                <option value="" disabled selected>— Select indicator —</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="small-muted">SNU</label>
+              <select id="snuSelect" class="form-select form-select-sm">
+                <option value="all" selected>All</option>
+              </select>
+            </div>
+            <div class="col-12 d-flex justify-content-end">
+              <button id="visualizeBtn" class="btn btn-sm btn-primary" aria-label="Visualize"><i class="fas fa-eye me-1"></i> Visualize</button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="charts-layout d-flex" style="gap:16px;align-items:flex-start;flex-wrap:wrap;">
+              <div style="flex:2; min-width:0;">
+                <div style="width:100%; height:360px;">
+                  <canvas id="targetPerfBar" class="chart-canvas"></canvas>
+                </div>
+              </div>
+              <div style="flex:1; max-width:320px;">
+                <div style="width:100%;height:240px;">
+                  <canvas id="achievementPie" class="pie-canvas"></canvas>
+                </div>
+                <div id="pieNote" class="small-muted mt-2" style="font-size:.85rem;"></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="floating-actions d-none d-sm-none d-md-none d-lg-none" id="mobileFABs" aria-hidden="true">
+    <button id="fabVisualize" class="fab" title="Visualize"><i class="fas fa-eye"></i></button>
+    <button id="fabExport" class="fab" title="Export"><i class="fas fa-download"></i></button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+  <script>
+    // ---- LOGIN CREDENTIALS (client-side demo) ----
+    const DEMO_LOGIN_ACCOUNT = 'PROGYNIST';
+    const DEMO_LOGIN_PASSWORD = 'progy2025@';
+
+    function showLogin(){ document.getElementById('loginOverlay').style.display = 'flex'; document.getElementById('appContainer').style.visibility = 'hidden'; document.body.style.overflow = 'hidden'; document.getElementById('loginAccount').focus(); }
+    function hideLogin(){ document.getElementById('loginOverlay').style.display = 'none'; document.getElementById('appContainer').style.visibility = 'visible'; document.body.style.overflow = ''; }
+
+    document.addEventListener('DOMContentLoaded', function(){
+      const logged = sessionStorage.getItem('progynist_logged');
+      if(logged === '1'){ hideLogin(); } else { showLogin(); }
+
+      const loginForm = document.getElementById('loginForm');
+      loginForm.addEventListener('submit', function(ev){
+        ev.preventDefault();
+        const account = document.getElementById('loginAccount').value.trim();
+        const pass = document.getElementById('loginPassword').value;
+        if(account === DEMO_LOGIN_ACCOUNT && pass === DEMO_LOGIN_PASSWORD){
+          sessionStorage.setItem('progynist_logged','1');
+          hideLogin();
+          initDashboard();
+        } else {
+          alert('Invalid credentials. Please use the provided Account and Password.');
+        }
+      });
+
+      document.getElementById('togglePass').addEventListener('click', function(){
+        const p = document.getElementById('loginPassword');
+        if(p.type === 'password'){ p.type = 'text'; this.innerHTML = '<i class="fas fa-eye-slash"></i>'; }
+        else { p.type = 'password'; this.innerHTML = '<i class="fas fa-eye"></i>'; }
+      });
+
+      document.getElementById('signoutBtn').addEventListener('click', function(){
+        if(confirm('Sign out my account?')){
+          sessionStorage.removeItem('progynist_logged');
+          const acc = document.getElementById('loginAccount');
+          const pwd = document.getElementById('loginPassword');
+          if(acc) acc.value = '';
+          if(pwd) pwd.value = '';
+          showLogin();
+        }
+      });
+
+      if(sessionStorage.getItem('progynist_logged') === '1') initDashboard();
+    });
+
+    // ---- DASHBOARD CODE ----
+    function initDashboard(){
+      const indicatorData = {
+        chct: [
+          { id: 1, indicator: "HTS_INDEX_TST_Total", snu: "Butajira", target: 449, performance: 399, achievement: 89 },
+          { id: 1, indicator: "HTS_INDEX_TST_Total", snu: "Hosaena",  target: 646, performance: 565, achievement: 87 },
+
+          { id: 2, indicator: "HTS_INDEX_TST_POS_Total", snu: "Butajira", target: 48, performance: 42, achievement: 88 },
+          { id: 2, indicator: "HTS_INDEX_TST_POS_Total", snu: "Hosaena",  target: 71, performance: 48, achievement: 68 },
+
+          { id: 3, indicator: "HTS_INDEX_TST_POS_15+", snu: "Butajira", target: 45, performance: 40, achievement: 89 },
+          { id: 3, indicator: "HTS_INDEX_TST_POS_15+", snu: "Hosaena",  target: 66, performance: 46, achievement: 70 },
+
+          { id: 4, indicator: "HTS_INDEX_TST_POS_15-", snu: "Butajira", target: 3, performance: 2, achievement: 67 },
+          { id: 4, indicator: "HTS_INDEX_TST_POS_15-", snu: "Hosaena",  target: 5, performance: 2, achievement: 40 },
+
+          { id: 5, indicator: "HTS_SELF_TST_Total", snu: "Butajira", target: 261, performance: 263, achievement: 101 },
+          { id: 5, indicator: "HTS_SELF_TST_Total", snu: "Hosaena",  target: 274, performance: 261, achievement: 95 },
+
+          { id: 6, indicator: "IIT Reengaged", snu: "Butajira", target: 22, performance: 18, achievement: 82 },
+          { id: 6, indicator: "IIT Reengaged", snu: "Hosaena",  target: 33, performance: 29, achievement: 88 },
+
+          { id: 7, indicator: "Com Case Management", snu: "Butajira", target: 96,  performance: 41, achievement: 43 },
+          { id: 7, indicator: "Com Case Management", snu: "Hosaena",  target: 143, performance: 94, achievement: 66 },
+
+          { id: 8, indicator: "Interventional Adhere", snu: "Butajira", target: 32, performance: 36, achievement: 113 },
+          { id: 8, indicator: "Interventional Adhere", snu: "Hosaena",  target: 48, performance: 62, achievement: 129 },
+
+          { id: 9, indicator: "Bidirectional Referral", snu: "Butajira", target: 30, performance: 41, achievement: 137 },
+          { id: 9, indicator: "Bidirectional Referral", snu: "Hosaena",  target: 45, performance: 48, achievement: 107 },
+
+          { id: 10, indicator: "CxCa Screening DD Creation", snu: "Butajira", target: 169, performance: 170, achievement: 101 },
+          { id: 10, indicator: "CxCa Screening DD Creation", snu: "Hosaena",  target: 252, performance: 322, achievement: 128 },
+
+          { id: 11, indicator: "Cervical Cancer Screening Referral", snu: "Butajira", target: 25, performance: 28, achievement: 112 },
+          { id: 11, indicator: "Cervical Cancer Screening Referral", snu: "Hosaena",  target: 38, performance: 42, achievement: 111 },
+
+          { id: 12, indicator: "EAC to HVL Clients", snu: "Butajira", target: 6, performance: 15, achievement: 250 },
+          { id: 12, indicator: "EAC to HVL Clients", snu: "Hosaena",  target: 8, performance: 10, achievement: 125 },
+
+          { id: 13, indicator: "Condom distribution", snu: "Butajira", target: 17467, performance: 11900, achievement: 68 },
+          { id: 13, indicator: "Condom distribution", snu: "Hosaena",  target: 26047, performance: 16500, achievement: 63 },
+
+          { id: 14, indicator: "NCD Screening", snu: "Butajira", target: 44, performance: 42, achievement: 95 },
+          { id: 14, indicator: "NCD Screening", snu: "Hosaena",  target: 65, performance: 97, achievement: 149 },
+
+          { id: 15, indicator: "NCD Referral", snu: "Butajira", target: 6, performance: 14, achievement: 233 },
+          { id: 15, indicator: "NCD Referral", snu: "Hosaena",  target: 10, performance: 6, achievement: 60 },
+
+          { id: 16, indicator: "NCD_HELP", snu: "Butajira", target: 38, performance: 36, achievement: 95 },
+          { id: 16, indicator: "NCD_HELP", snu: "Hosaena",  target: 57, performance: 23, achievement: 40 },
+
+          { id: 17, indicator: "50yrs+ New positives with NCD as an entry point (0.5%)", snu: "Hosaena", target: 1, performance: 0, achievement: 0 },
+
+          { id: 18, indicator: "Clients in CAG (New Group)", snu: "Butajira", target: 3, performance: 3, achievement: 100 },
+          { id: 18, indicator: "Clients in CAG (New Group)", snu: "Hosaena",  target: 5, performance: 1, achievement: 20 },
+
+          { id: 19, indicator: "Clients in CAG (New Members)", snu: "Butajira", target: 20, performance: 22, achievement: 110 },
+          { id: 19, indicator: "Clients in CAG (New Members)", snu: "Hosaena",  target: 29, performance: 6, achievement: 21 },
+
+          { id: 20, indicator: "Clients in PCAD (New Group)", snu: "Butajira", target: 7, performance: 5, achievement: 71 },
+          { id: 20, indicator: "Clients in PCAD (New Group)", snu: "Hosaena",  target: 10, performance: 3, achievement: 30 },
+
+          { id: 21, indicator: "Clients in PCAD (New Members)", snu: "Butajira", target: 39, performance: 32, achievement: 82 },
+          { id: 21, indicator: "Clients in PCAD (New Members)", snu: "Hosaena",  target: 59, performance: 17, achievement: 29 },
+
+          { id: 22, indicator: "Adolescent and Youth DSDM", snu: "Butajira", target: 21, performance: 19, achievement: 90 },
+          { id: 22, indicator: "Adolescent and Youth DSDM", snu: "Hosaena",  target: 25, performance: 8, achievement: 32 },
+
+          { id: 23, indicator: "Mental Health cases identified and referred (20%)", snu: "Butajira", target: 19, performance: 19, achievement: 100 },
+          { id: 23, indicator: "Mental Health cases identified and referred (20%)", snu: "Hosaena",  target: 29, performance: 19, achievement: 66 },
+
+          { id: 24, indicator: "IIT prevention- SMS Reminder", snu: "Butajira", target: 22, performance: 52, achievement: 236 },
+          { id: 24, indicator: "IIT prevention- SMS Reminder", snu: "Hosaena",  target: 33, performance: 37, achievement: 112 }
+        ],
+
+        ovcMer: [
+          { id: 1, indicator: "OVC Comprehensive", snu: "Butajira", target: 1207, performance: 800, achievement: 66 },
+          { id: 1, indicator: "OVC Comprehensive", snu: "Hosaena",  target: 1032, performance: 755, achievement: 73 },
+
+          { id: 2, indicator: "OVC Comprehensive <18", snu: "Butajira", target: 976, performance: 672, achievement: 69 },
+          { id: 2, indicator: "OVC Comprehensive <18", snu: "Hosaena",  target: 836, performance: 618, achievement: 74 },
+
+          { id: 3, indicator: "OVC Comprehensive 18+", snu: "Butajira", target: 231, performance: 128, achievement: 55 },
+          { id: 3, indicator: "OVC Comprehensive 18+", snu: "Hosaena",  target: 196, performance: 137, achievement: 70 },
+
+          { id: 4, indicator: "HIVSTAT", snu: "Butajira", target: 976, performance: 672, achievement: 69 },
+          { id: 4, indicator: "HIVSTAT", snu: "Hosaena",  target: 836, performance: 618, achievement: 74 },
+
+          { id: 5, indicator: "OVC_Offer", snu: "Butajira", target: 85, performance: 85, achievement: 100 },
+          { id: 5, indicator: "OVC_Offer", snu: "Hosaena",  target: 121, performance: 121, achievement: 100 },
+
+          { id: 6, indicator: "OVC_Enroll", snu: "Butajira", target: 81, performance: 83, achievement: 102 },
+          { id: 6, indicator: "OVC_Enroll", snu: "Hosaena",  target: 115, performance: 113, achievement: 98 },
+
+          { id: 7, indicator: "OVC VL Eligible", snu: "Butajira", target: 81, performance: 83, achievement: 100 },
+          { id: 7, indicator: "OVC VL Eligible", snu: "Hosaena",  target: 115, performance: 112, achievement: 99 },
+
+          { id: 8, indicator: "OVC VL Report", snu: "Butajira", target: 81, performance: 58, achievement: 70 },
+          { id: 8, indicator: "OVC VL Report", snu: "Hosaena",  target: 115, performance: 86, achievement: 77 },
+
+          { id: 9, indicator: "OVC VL Suppression", snu: "Butajira", target: 58, performance: 54, achievement: 93 },
+          { id: 9, indicator: "OVC VL Suppression", snu: "Hosaena",  target: 86, performance: 78, achievement: 91 }
+        ],
+
+        ovcPrevention: [
+          { id: 10, indicator: "OVC Prevention", snu: "Butajira", target: 514, performance: 429, achievement: 83 },
+          { id: 10, indicator: "OVC Prevention", snu: "Hosaena",  target: 366, performance: 368, achievement: 101 },
+
+          { id: 11, indicator: "Impower", snu: "Butajira", target: 256, performance: 256, achievement: 100 },
+          { id: 11, indicator: "Impower", snu: "Hosaena",  target: 220, performance: 220, achievement: 100 },
+
+          { id: 12, indicator: "CBIM", snu: "Butajira", target: 173, performance: 173, achievement: 100 },
+          { id: 12, indicator: "CBIM", snu: "Hosaena",  target: 146, performance: 148, achievement: 101 },
+
+          { id: 13, indicator: "Sinoviyo", snu: "Butajira", target: 85, performance: 0, achievement: 0 }
+        ],
+
+        ovcGraduation: [
+          { id: 14, indicator: "OVC Graduation", snu: "Butajira", target: 362, performance: 368, achievement: 102 },
+          { id: 14, indicator: "OVC Graduation", snu: "Hosaena",  target: 310, performance: 191, achievement: 62 }
+        ]
+      };
+
+      Chart.register(ChartDataLabels);
+
+      function fmt(n){ return (n == null || isNaN(Number(n))) ? '0' : Number(n).toLocaleString(); }
+
+      function populateTable(type, data){
+        const typeToCardSelector = {
+          chct: '.chct-program',
+          ovcMer: '.ovc-program',
+          ovcPrevention: '.ovc-prevention-program',
+          ovcGraduation: '.ovc-graduation-program'
+        };
+        const programClass = typeToCardSelector[type];
+        if(!programClass) return;
+        const tbody = document.querySelector(`${programClass} tbody`);
+        if(!tbody) return;
+        tbody.innerHTML = '';
+        data.forEach(item=>{
+          const perf = Number(item.performance ?? 0);
+          const targ = Number(item.target ?? 0);
+          const ach = Number(item.achievement ?? 0);
+          const remaining = targ - perf;
+          let badgeClass = 'ach-red';
+          if(ach >= 90) badgeClass = 'ach-green';
+          else if(ach >= 70) badgeClass = 'ach-yellow';
+          const progressWidth = ach > 100 ? 100 : ach;
+          const row = document.createElement('tr');
+          row.className = 'indicator-row';
+          row.setAttribute('data-snu', item.snu || 'Unknown');
+          row.innerHTML = `
+            <td style="vertical-align:middle">${item.id ?? ''}</td>
+            <td style="vertical-align:middle">${item.indicator ?? ''}</td>
+            <td style="vertical-align:middle">${item.snu ?? ''}</td>
+            <td style="vertical-align:middle">${fmt(targ)}<div class="small-muted">FY25 Target</div></td>
+            <td style="vertical-align:middle">
+              <div style="font-weight:600">${fmt(perf)}</div>
+              <div class="small-muted">Performance</div>
+            </td>
+            <td style="vertical-align:middle; min-width:160px">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="achievement-badge ${badgeClass}">${ach}%</span>
+                <div class="small-muted" style="font-size:.85rem;">${fmt(perf)} / ${fmt(targ)}</div>
+              </div>
+              <div class="progress" role="progressbar" aria-valuenow="${ach}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar ${ach >= 90 ? 'bg-success' : (ach >=70 ? 'bg-warning' : 'bg-danger')}" style="width:${progressWidth}%"></div>
+              </div>
+              ${ach > 100 ? `<div class="small-muted" style="margin-top:4px">Note: achievement &gt;100% (over-achieved)</div>` : ''}
+            </td>
+            <td style="vertical-align:middle">
+              <div style="font-weight:600">${fmt(remaining)}</div>
+              <div class="small-muted">Remaining</div>
+              ${remaining < 0 ? `<div class="small-muted">Over by ${fmt(Math.abs(remaining))}</div>` : ''}
+            </td>
+          `;
+          tbody.appendChild(row);
+        });
+      }
+
+      function uniqueInOrder(arr, keyFn) {
+        const seen = new Set();
+        const out = [];
+        arr.forEach(x => {
+          const k = keyFn ? keyFn(x) : x;
+          if(!seen.has(k)){
+            seen.add(k);
+            out.push(k);
+          }
+        });
+        return out;
+      }
+
+      let currentFilter = 'all';
+      let currentSnu = 'all';
+      document.addEventListener('click', function(e){
+        const row = e.target.closest('.indicator-row');
+        if(row) row.classList.toggle('table-active');
+      });
+
+      function setupFiltersAndSearch(){
+        document.querySelectorAll('[data-filter]').forEach(btn=>{
+          btn.addEventListener('click', function(){
+            document.querySelectorAll('[data-filter]').forEach(b=>b.classList.remove('active'));
+            this.classList.add('active');
+            currentFilter = this.getAttribute('data-filter') || 'all';
+            applyFilters();
+          });
+        });
+        document.querySelectorAll('[data-snu]').forEach(btn=>{
+          btn.addEventListener('click', function(){
+            document.querySelectorAll('[data-snu]').forEach(b=>b.classList.remove('active'));
+            this.classList.add('active');
+            currentSnu = this.getAttribute('data-snu') || 'all';
+            applyFilters();
+          });
+        });
+        const searchInput = document.getElementById('searchInput');
+        searchInput.addEventListener('input', function(){
+          const q = this.value.trim().toLowerCase();
+          document.querySelectorAll('.indicator-row').forEach(r=>{
+            const text = r.textContent.toLowerCase();
+            if(q === '' || text.includes(q)) r.style.display = '';
+            else r.style.display = 'none';
+          });
+          applyFilters();
+        });
+      }
+
+      function applyFilters(){
+        const chctCard = document.querySelector('.chct-program');
+        const ovcCard = document.querySelector('.ovc-program');
+        const ovcPrevCard = document.querySelector('.ovc-prevention-program');
+        const ovcGradCard = document.querySelector('.ovc-graduation-program');
+        const summaryPanel = document.getElementById('summary-panel');
+
+        if(currentFilter === 'all'){
+          [chctCard, ovcCard, ovcPrevCard, ovcGradCard].forEach(c => c && (c.style.display = 'block'));
+          if(summaryPanel) summaryPanel.classList.add('d-none');
+        } else if(currentFilter === 'chct'){
+          chctCard && (chctCard.style.display = 'block');
+          [ovcCard, ovcPrevCard, ovcGradCard].forEach(c => c && (c.style.display = 'none'));
+          if(summaryPanel) summaryPanel.classList.add('d-none');
+        } else if(currentFilter === 'ovc'){
+          chctCard && (chctCard.style.display = 'none');
+          [ovcCard, ovcPrevCard, ovcGradCard].forEach(c => c && (c.style.display = 'block'));
+          if(summaryPanel) summaryPanel.classList.add('d-none');
+        }
+
+        document.querySelectorAll('.indicator-row').forEach(row=>{
+          const snu = row.getAttribute('data-snu') || '';
+          if(currentSnu === 'all' || snu === currentSnu) {
+            if(row.style.display === 'none' && document.getElementById('searchInput').value.trim() !== '') {
+            } else {
+              row.style.display = '';
+            }
+          } else {
+            row.style.display = 'none';
+          }
+        });
+      }
+
+      function setupTabs(){
+        document.querySelectorAll('.tab').forEach(tab=>{
+          tab.addEventListener('click', function(){
+            document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+            this.classList.add('active');
+            const tabId = this.getAttribute('data-tab');
+            document.getElementById('summary-panel').classList.add('d-none');
+            document.querySelectorAll('#cards-container .program-card').forEach(c=>c.classList.remove('d-none'));
+            if(tabId === 'all'){ document.querySelectorAll('#cards-container .program-card').forEach(c=>c.classList.remove('d-none')); }
+            else if(tabId === 'chct'){
+              document.querySelectorAll('#cards-container .program-card').forEach(c=>{
+                if(c.matches('.chct-program')) c.classList.remove('d-none'); else c.classList.add('d-none');
+              });
+            } else if(tabId === 'ovc'){
+              document.querySelectorAll('#cards-container .program-card').forEach(c=>{
+                if(c.matches('.ovc-program') || c.matches('.ovc-prevention-program') || c.matches('.ovc-graduation-program')) c.classList.remove('d-none'); else c.classList.add('d-none');
+              });
+            } else if(tabId === 'ovc-prevention'){
+              document.querySelectorAll('#cards-container .program-card').forEach(c=>{
+                if(c.matches('.ovc-prevention-program')) c.classList.remove('d-none'); else c.classList.add('d-none');
+              });
+            } else if(tabId === 'ovc-graduation'){
+              document.querySelectorAll('#cards-container .program-card').forEach(c=>{
+                if(c.matches('.ovc-graduation-program')) c.classList.remove('d-none'); else c.classList.add('d-none');
+              });
+            } else if(tabId === 'summary'){
+              document.querySelectorAll('#cards-container .program-card').forEach(c=>c.classList.add('d-none'));
+              document.getElementById('summary-panel').classList.remove('d-none');
+            }
+            applyFilters();
+          });
+        });
+      }
+
+      function setupExport(){
+        const exportBtn = document.getElementById('exportBtn');
+        exportBtn.addEventListener('click', function(){
+          const csv = buildCSV();
+          downloadFile(csv, `progynist_indicators_export_${formatForFilename(new Date())}.csv`, 'text/csv;charset=utf-8;');
+        });
+        const fabExport = document.getElementById('fabExport');
+        if(fabExport){ fabExport.addEventListener('click', ()=>exportBtn.click()); }
+      }
+
+      function buildCSV(){
+        // export all program rows
+        const rows = [];
+        rows.push(['Program','ID','Indicator','SNU','FY25 Target','Performance','Achievement (%)']);
+        const pushRows = (arr, programName) => {
+          arr.forEach(r => {
+            rows.push([
+              programName,
+              r.id ?? '',
+              r.indicator ?? '',
+              r.snu ?? '',
+              r.target ?? 0,
+              r.performance ?? 0,
+              r.achievement ?? 0
+            ]);
+          });
+        };
+        pushRows(indicatorData.chct, 'CHCT');
+        pushRows(indicatorData.ovcMer, 'OVC');
+        pushRows(indicatorData.ovcPrevention, 'OVC Prevention');
+        pushRows(indicatorData.ovcGraduation, 'OVC Graduation');
+
+        return rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+      }
+
+      function downloadFile(content, filename, mime){
+        const blob = new Blob([content], { type: mime || 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 200);
+      }
+
+      function formatForFilename(dt){
+        const pad = n => String(n).padStart(2,'0');
+        return `${dt.getFullYear()}${pad(dt.getMonth()+1)}${pad(dt.getDate())}_${pad(dt.getHours())}${pad(dt.getMinutes())}${pad(dt.getSeconds())}`;
+      }
+
+      let barChart = null;
+      let pieChart = null;
+
+      function combineAllData(){ return [].concat(indicatorData.chct, indicatorData.ovcMer, indicatorData.ovcPrevention, indicatorData.ovcGraduation); }
+      function getDataByProgram(programKey){
+        if(!programKey) return combineAllData();
+        if(programKey === 'chct') return indicatorData.chct.slice();
+        if(programKey === 'ovc') return indicatorData.ovcMer.slice();
+        if(programKey === 'ovc-prevention') return indicatorData.ovcPrevention.slice();
+        if(programKey === 'ovc-graduation') return indicatorData.ovcGraduation.slice();
+        return combineAllData();
+      }
+
+      function populateSlicers(){
+        const programSelect = document.getElementById('programTypeSelect');
+        const indicatorSelect = document.getElementById('indicatorSelect');
+        const snuSelect = document.getElementById('snuSelect');
+
+        // populate based on current program
+        updateIndicatorOptions(programSelect.value);
+        updateSnuOptions(programSelect.value);
+
+        if(snuSelect.options.length > 0){
+          snuSelect.value = 'all';
+        }
+        if(indicatorSelect.options.length > 1){
+          indicatorSelect.selectedIndex = 1;
+        }
+
+        programSelect.addEventListener('change', ()=>{
+          const val = programSelect.value;
+          updateIndicatorOptions(val);
+          updateSnuOptions(val);
+          const indicatorSelect = document.getElementById('indicatorSelect');
+          const snuSelect = document.getElementById('snuSelect');
+          if(indicatorSelect.options.length > 1) indicatorSelect.selectedIndex = 1;
+          if(snuSelect.options.length > 0) snuSelect.value = 'all';
+          setTimeout(()=> updateCharts(), 40);
+        });
+
+        indicatorSelect.addEventListener('change', updateCharts);
+        snuSelect.addEventListener('change', updateCharts);
+      }
+
+      function updateSnuOptions(programKey){
+        const snuSelect = document.getElementById('snuSelect');
+        const data = getDataByProgram(programKey);
+        const snus = uniqueInOrder(data, d => d.snu);
+        const options = ['<option value="all">All</option>'].concat(snus.map(s=>`<option value="${s}">${s}</option>`));
+        snuSelect.innerHTML = options.join('');
+      }
+
+      function updateIndicatorOptions(programKey){
+        const indicatorSelect = document.getElementById('indicatorSelect');
+        const data = getDataByProgram(programKey);
+        const inds = uniqueInOrder(data, d => d.indicator);
+        const options = ['<option value="" disabled>— Select indicator —</option>'].concat(inds.map(i=>`<option value="${i}">${i}</option>`));
+        indicatorSelect.innerHTML = options.join('');
+      }
+
+      function aggregateByIndicator(data, snuFilter){
+        const map = {};
+        data.forEach(r=>{
+          if(snuFilter && snuFilter !== 'all' && r.snu !== snuFilter) return;
+          const key = r.indicator;
+          if(!map[key]) map[key] = {indicator:key, target:0, perf:0, count:0, achievements:[]};
+          map[key].target += Number(r.target || 0);
+          map[key].perf += Number(r.performance || 0);
+          if(typeof r.achievement !== 'undefined') map[key].achievements.push(Number(r.achievement));
+          map[key].count++;
+        });
+        return Object.values(map).map(v=>{
+          let achPct = 0;
+          if(v.target > 0) achPct = Math.round((v.perf / v.target) * 100);
+          else if(v.achievements.length) achPct = Math.round(v.achievements.reduce((a,b)=>a+b,0)/v.achievements.length);
+          return {indicator:v.indicator, target:v.target, perf:v.perf, achievement:achPct};
+        });
+      }
+
+      function nextNiceMax(val){
+        const base = Math.ceil(val / 20) * 20;
+        return base < 20 ? 20 : base;
+      }
+
+      function drawPlaceholderOnCanvas(canvasEl, text){
+        try{
+          const ctx = canvasEl.getContext('2d');
+          ctx.clearRect(0,0,canvasEl.width,canvasEl.height);
+          ctx.fillStyle = '#f5f7fa';
+          ctx.fillRect(0,0,canvasEl.width,canvasEl.height);
+          ctx.fillStyle = '#6c757d';
+          ctx.textAlign = 'center';
+          const size = Math.max(12, Math.round(canvasEl.height * 0.06));
+          ctx.font = `${size}px sans-serif`;
+          ctx.fillText(text, canvasEl.width/2, canvasEl.height/2);
+        }catch(e){}
+      }
+
+      function clearChartsAndShowPrompt(msg){
+        const barCanvas = document.getElementById('targetPerfBar');
+        const pieCanvas = document.getElementById('achievementPie');
+        if(barChart){ try{ barChart.destroy(); }catch(e){} barChart = null; }
+        if(pieChart){ try{ pieChart.destroy(); }catch(e){} pieChart = null; }
+        drawPlaceholderOnCanvas(barCanvas, msg || 'Select program & indicator, then press Visualize');
+        drawPlaceholderOnCanvas(pieCanvas, 'Press "Visualize"');
+        const pieNote = document.getElementById('pieNote');
+        if(pieNote) pieNote.innerText = 'Choose the Program and Indicator, then press Visualize.';
+      }
+
+      function updateCharts(){
+        const programKey = document.getElementById('programTypeSelect').value;
+        const indicatorSel = document.getElementById('indicatorSelect').value;
+        const snuSel = document.getElementById('snuSelect').value;
+
+        if(!programKey || !indicatorSel){
+          clearChartsAndShowPrompt('Please select Program and Indicator (auto-selected on load)');
+          return;
+        }
+
+        const data = getDataByProgram(programKey);
+
+        let barData = data.filter(d => d.indicator === indicatorSel);
+        if(snuSel && snuSel !== 'all') barData = barData.filter(d => d.snu === snuSel);
+
+        const aggregated = aggregateByIndicator(barData, snuSel || 'all');
+        if(aggregated.length === 0){
+          clearChartsAndShowPrompt('No data for the selected Indicator/SNU');
+          return;
+        }
+
+        aggregated.sort((a,b)=>b.target - a.target);
+        const labels = aggregated.map(a=>a.indicator);
+        const targets = aggregated.map(a=>a.target);
+        const perfs = aggregated.map(a=>a.perf);
+        const achievements = aggregated.map(a=> a.achievement);
+
+        const rawMax = Math.max(...targets, ...perfs, 100);
+        let suggestedMax = nextNiceMax(Math.round(rawMax * 1.1));
+        if(suggestedMax < 120 && rawMax <= 120) suggestedMax = Math.max(suggestedMax, 120);
+
+        const barCtx = document.getElementById('targetPerfBar').getContext('2d');
+        if(barChart) barChart.destroy();
+        barChart = new Chart(barCtx, {
+          data: {
+            labels: labels,
+            datasets: [
+              { type: 'bar', label: 'FY25 Target', data: targets, backgroundColor: '#4285F4', borderRadius: 6, order:1 },
+              { type: 'bar', label: 'Performance', data: perfs, backgroundColor: '#F28E2B', borderRadius: 6, order:1 },
+              { type: 'line', label: 'Achievement (%)', data: achievements, yAxisID: 'percentAxis', tension:0.25, borderColor:'#27ae60', backgroundColor:'#27ae60', pointRadius:4, pointHoverRadius:6, order:2 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top' },
+              datalabels: {
+                display: function(context){ return context.dataset && context.dataset.type !== 'line'; },
+                color: '#222',
+                anchor: 'end',
+                align: 'end',
+                formatter: function(value, ctx){
+                  if(ctx.dataset && ctx.dataset.type === 'bar') return Number(value).toLocaleString();
+                  return value + '%';
+                },
+                font: { weight: '600' }
+              },
+              tooltip: {
+                mode: 'index',
+                intersect: false,
+                callbacks: {
+                  label: function(context){
+                    const label = context.dataset.label || '';
+                    const value = context.raw;
+                    if(label === 'Achievement (%)') return label + ': ' + (value != null ? value + '%' : '0%');
+                    return label + ': ' + (value != null ? value.toLocaleString() : '0');
+                  }
+                }
+              }
+            },
+            interaction: { mode: 'nearest', axis: 'x', intersect: false },
+            scales: {
+              x: { stacked: false, ticks: { autoSkip: false }, grid: { display: false } },
+              y: { type: 'linear', position: 'left', beginAtZero: true, min: 0, max: suggestedMax, ticks: { stepSize: Math.max(20, Math.round((suggestedMax - 0) / 6)) } },
+              percentAxis: { type: 'linear', position: 'right', beginAtZero: true, min: 0, max: Math.max(120, Math.ceil(Math.max(...achievements, 100) / 10) * 10), grid: { drawOnChartArea: false }, ticks: { callback: v => v + '%' } }
+            }
+          },
+          plugins: [ChartDataLabels]
+        });
+
+        // PIE
+        const totalTarget = barData.reduce((s,r)=>s + Number(r.target||0), 0);
+        const totalPerf = barData.reduce((s,r)=>s + Number(r.performance||0), 0);
+        const totalRemaining = totalTarget - totalPerf;
+        let achievedPct = 0;
+        if(totalTarget === 0) achievedPct = 0;
+        else achievedPct = Math.round((totalPerf / totalTarget) * 100);
+
+        const pieData = [ Math.max(0, achievedPct), Math.max(0, 100 - achievedPct) ];
+        const pieLabels = ['Achieved %', 'Remaining to 100%'];
+
+        const pieCtx = document.getElementById('achievementPie').getContext('2d');
+        if(pieChart) pieChart.destroy();
+        pieChart = new Chart(pieCtx, {
+          type: 'pie',
+          data: { labels: pieLabels, datasets: [{ data: pieData, backgroundColor: ['#27ae60','#e74c3c'] }] },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom' },
+              datalabels: {
+                color: '#fff',
+                formatter: function(value, ctx){
+                  if(ctx.dataIndex === 0){
+                    return value + '%\n(' + fmt(totalPerf) + ')';
+                  }
+                  return '';
+                },
+                font: { weight: '700', size: 12 }
+              }
+            }
+          },
+          plugins: [ChartDataLabels]
+        });
+
+        const pieNote = document.getElementById('pieNote');
+        pieNote.innerText = `Scope: Program=${programKey} · Indicator=${indicatorSel} · SNU=${(snuSel === 'all' ? '(any)' : snuSel)} · Achievement ~ ${achievedPct}% (${fmt(totalPerf)} / ${fmt(totalTarget)}) · Remaining FY25 Target: ${fmt(totalRemaining)}`;
+      }
+
+      // initialization
+      populateTable('chct', indicatorData.chct);
+      populateTable('ovcMer', indicatorData.ovcMer);
+      populateTable('ovcPrevention', indicatorData.ovcPrevention);
+      populateTable('ovcGraduation', indicatorData.ovcGraduation);
+
+      setupFiltersAndSearch();
+      setupTabs();
+      setupExport();
+
+      populateSlicers();
+
+      // Visualize button still wired (optional)
+      document.getElementById('visualizeBtn').addEventListener('click', updateCharts);
+
+      // mobile FABs
+      const mobileFABs = document.getElementById('mobileFABs');
+      if(window.innerWidth <= 480 && mobileFABs){
+        mobileFABs.classList.remove('d-none');
+        mobileFABs.removeAttribute('aria-hidden');
+        document.getElementById('fabVisualize').addEventListener('click', ()=>document.getElementById('visualizeBtn').click());
+        document.getElementById('fabExport').addEventListener('click', ()=>document.getElementById('exportBtn').click());
+      }
+
+      // Auto-render charts shortly after initialization
+      setTimeout(()=> {
+        try { updateCharts(); }
+        catch(e) { /* fail silently */ }
+      }, 120);
+
+      applyFilters();
+      document.body.addEventListener('touchstart', function(){}, {passive:true});
+
+      // set last updated (use Africa/Addis_Ababa timezone)
+      try {
+        const lastEl = document.getElementById('lastUpdated');
+        const opts = { timeZone: 'Africa/Addis_Ababa', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: false };
+        const now = new Date();
+        const formatted = new Intl.DateTimeFormat('en-GB', opts).format(now);
+        if(lastEl) lastEl.innerHTML = `<i class="fas fa-sync-alt me-2"></i>Last updated: ${formatted} (Africa/Addis_Ababa)`;
+      } catch(e) {
+        // fallback:
+        const lastEl = document.getElementById('lastUpdated');
+        if(lastEl) lastEl.innerHTML = `<i class="fas fa-sync-alt me-2"></i>Last updated: September 15, 2025`;
+      }
+    }
+  </script>
+</body>
+</html>
